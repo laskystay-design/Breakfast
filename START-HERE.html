@@ -1,0 +1,73 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>START HERE – Breakfast Order Setup</title>
+<style>
+body{font:17px/1.6 system-ui,Segoe UI,Arial,sans-serif;max-width:760px;margin:0 auto;padding:24px 18px 80px;color:#222;background:#fff}
+h1{font-size:30px;margin:.2em 0}h2{margin-top:2.2em;padding:10px 14px;background:#f3ead8;border-radius:10px;font-size:22px}
+h3{margin:1.4em 0 .3em}code,kbd{background:#f1f1f1;border-radius:5px;padding:1px 6px;font-size:.92em}
+pre{background:#1e1e1e;color:#f4f4f4;padding:12px 14px;border-radius:10px;overflow:auto;font-size:14px}
+.step{border-left:5px solid #c4913f;padding:2px 0 2px 14px;margin:14px 0}.tip{background:#eef7ee;border-radius:10px;padding:10px 14px;margin:14px 0}
+.warn{background:#fff3e0;border-radius:10px;padding:10px 14px;margin:14px 0}li{margin:5px 0}
+@media print{h2{break-after:avoid}}
+</style></head><body>
+<h1>Breakfast Order page – Setup guide</h1>
+<p>Guests scan a QR code, choose breakfast and press <b>Send</b>. The order appears in the kitchen's <b>Telegram</b> chat. Everything is free. No computer skills needed, just follow the steps in order. Total time: about 20 minutes.</p>
+<div class="tip"><b>What is in this folder?</b><br>
+<code>config.js</code> – <b>the only file you edit</b> (name, colours, menu, hours)<br>
+<code>logo.png</code> – your logo (replace it with yours, keep the name <code>logo.png</code>)<br>
+<code>photos/</code> – your food photos<br>
+<code>index.html</code> – the page itself (<b>do not edit</b>)<br>
+<code>admin.html</code> – the <b>admin page</b> for the hotel owner (edit menu, photos, hours, logo, Telegram bot, QR code)<br>
+<code>qr.js</code> – makes the QR code (do not edit)<br>
+<code>master.html</code> – <b>your</b> hotel manager: create and manage hotel pages (owner only)<br>
+<code>telegram/Code.gs</code> – only for the advanced Confirm-button version (not needed)</div>
+
+<h2>Part A – Make it yours (5 minutes)</h2>
+<div class="step"><b>1. Your logo.</b> Make your logo a <b>PNG</b> picture (transparent background is best, about 600 pixels wide). Name it exactly <code>logo.png</code> and replace the one in the folder. No logo? Delete the file: the page will show your hotel's name in big letters instead.</div>
+<div class="step"><b>2. Open <code>config.js</code></b> with Notepad (Windows: right-click → Open with → Notepad. Mac: TextEdit). Change only the words inside the "quote marks":
+<ul><li><code>name</code> – your hotel name</li><li><code>autoColors</code> – <code>true</code> (recommended): the page picks its colours from <b>your logo</b> automatically. <code>false</code>: it uses your own four colours below. A grey/black-and-white logo keeps the colours below.</li>
+<li><code>colors</code> – (used when autoColors is false) four colour codes (like <code>#1f4e5f</code>). Pick them from any "colour picker" website. Heading = big titles, accent = buttons.</li>
+<li><code>serveFrom</code> / <code>serveTo</code> – breakfast hours, 24-hour clock (<code>"06:30"</code>, <code>"10:00"</code>)</li>
+<li><code>maxGuests</code> – the most guests one order can have</li>
+<li><code>whatsapp</code> – optional backup (digits only with country code, e.g. <code>"9607922338"</code>). Leave <code>""</code> to switch it off</li>
+<li><code>staffPin</code> – a PIN for the staff "Photos" button (there you can upload a logo and change dish or drink photos from the phone). <b>Change it from 1234.</b></li></ul></div>
+<div class="step"><b>3. Your menu.</b> In <code>config.js</code> each dish is one block between <code>{ }</code>. Change the name and description, copy a block to add a dish, delete a block to remove one. <b>Photos:</b> copy your picture into the <code>photos</code> folder, then write its name, e.g. <code>photo:"photos/pancake.jpg"</code>. No photo? Leave <code>photo:""</code> and a neat drawing is shown. Drinks are just a list of names.</div>
+<div class="warn"><b>Careful:</b> keep every quote mark <code>"</code> and comma <code>,</code> exactly where they are. If the page goes blank, a quote or comma is missing in <code>config.js</code>.</div>
+
+<h2>Part B – Put it on the internet (10 minutes, free)</h2>
+<div class="step"><b>1.</b> Go to <b>github.com</b> and create a free account (use the hotel's email).</div>
+<div class="step"><b>2.</b> Click <b>+</b> (top right) → <b>New repository</b>. Name it <code>Breakfast</code>. Choose <b>Public</b>. Click <b>Create repository</b>.</div>
+<div class="step"><b>3.</b> Click <b>uploading an existing file</b>. Open this folder on your computer and drag in <b>everything</b>: <code>index.html</code>, <code>admin.html</code>, <code>qr.js</code>, <code>config.js</code>, <code>logo.png</code>, and the <code>photos</code> folder. Then click <b>Commit changes</b>.<br><i>(Skip the <code>telegram</code> folder and START-HERE. They are not needed on the website, and the Code.gs file contains your bot's secret.)</i></div>
+<div class="step"><b>4.</b> Go to <b>Settings → Pages</b>. Under "Branch" choose <code>main</code> and <code>/ (root)</code>, then <b>Save</b>. Wait 1–2 minutes and refresh. GitHub shows your web address, like <code>https://yourname.github.io/Breakfast/</code>. <b>That is the guests' page.</b></div>
+<div class="tip">To change anything later (menu, photos, colours): open the file on GitHub → pencil icon ✏️ → edit → <b>Commit changes</b>. For new photos use <b>Add file → Upload files</b>. Changes show within a minute or two.</div>
+
+<h2>Part C – Orders to Telegram (10 minutes, no Google)</h2>
+<div class="step"><b>1. Make the bot.</b> Install <b>Telegram</b>. Search <b>@BotFather</b> (blue tick) → Start → send <code>/newbot</code>. Choose a name (e.g. "Blue Lagoon Kitchen") and a username ending in <code>bot</code>. BotFather sends a long <b>token</b> like <code>123456:ABC-xyz…</code>. Copy it.</div>
+<div class="step"><b>2. Connect the kitchen.</b> Open your new bot and press <b>Start</b> (send <code>/start</code>). To use a group: make a Telegram group with the kitchen staff, <b>add your bot to it</b>, and send any message in the group.</div>
+<div class="step"><b>3. Put the token in <code>config.js</code></b> on GitHub: paste it between the quotes of <code>telegramToken:</code> and commit.</div>
+<div class="step"><b>4. Find the chat number.</b> Open your page → tap <b>📷 Photos</b> → staff PIN → press <b>Find my chat ID</b>. It lists your chats with a number (groups are negative, like <code>-1001234567</code>). Paste the right number between the quotes of <code>telegramChatId:</code> in <code>config.js</code> and commit.</div>
+<div class="step"><b>5. Test.</b> Wait a minute, open the page → 📷 Photos → <b>Send test notification</b>. A message should appear in your kitchen Telegram chat. Then place one real test order.</div>
+<div class="warn"><b>Good to know:</b><br>• The guest sees "Order sent" but there is <b>no Confirm button</b>. Staff confirm to the guest by phone or at the door.<br>• Because there is no server, the bot token is stored in <code>config.js</code> and <b>can be seen by anyone who looks at the page's source</b>. Use a bot made <b>only for this</b>, never one you use for anything else. A curious person could send junk messages to your kitchen chat. If that ever happens, go to @BotFather → <code>/revoke</code> to get a new token and paste it into config.js.<br>• GitHub may notice a bot token in a public repository and ask Telegram to cancel it. If orders suddenly stop arriving, make a new token with @BotFather and paste it in again.</div>
+<h2>Part D – QR code for the tables / rooms</h2>
+<div class="step">Open <b>qr-code-generator.com</b> (or any free QR site), paste your page address (the <code>github.io</code> link), download the picture and print it on a card or put it in a frame. Guests simply open their phone camera and point it at the code.</div>
+<div class="tip">A phone camera always shows a small banner with the link before opening it. This is a phone safety feature and cannot be removed. Add "Tap the link that appears" under the code.</div>
+<h2>Part E – The admin page (for the hotel owner)</h2>
+<div class="tip"><b>If you were given a username and password</b> for your admin page, just open <code>admin.html</code>, type them and press Sign in. You can ignore the GitHub key steps below. You can change your password inside the admin page.</div>
+<p>After the site is live, the owner can change the menu, photos, logo, hours, colours and contact numbers without touching any files. Open <code>https://yourname.github.io/Breakfast/admin.html</code> (also linked from the 📷 Photos panel).</p>
+<div class="step"><b>1. Make a key (once, 2 minutes).</b> GitHub → your picture → <b>Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token</b>. Name: "breakfast admin". <b>Repository access → Only select repositories</b> → choose <code>Breakfast</code>. <b>Permissions → Contents → Read and write</b>. Generate and copy the key. The admin page explains this too.</div>
+<div class="step"><b>2. Sign in.</b> Paste the key on the admin page and press <b>Sign in</b>. The key works like a password: only the owner of the repository can change the page. Tick "Remember me" only on your own phone or computer.</div>
+<div class="step"><b>3. Telegram bot.</b> In the admin page, the <b>Telegram bot</b> section walks through it: paste the bot token, press <b>Find my chat ID</b>, press <b>Use</b>, press <b>Send test message</b>.</div>
+<div class="step"><b>3b. ntfy alerts and automatic backup.</b> In the admin page, the <b>ntfy notifications</b> section makes a private topic name. Install the free <b>ntfy</b> app on the kitchen phone, tap <b>+</b> and subscribe to that topic. Press <b>Send test alert</b>. Then choose which is tried first. If the first one fails, the order is sent <b>automatically</b> to the other one, and the guest does not have to do anything. The WhatsApp <b>Order</b> button only appears if both fail.</div>
+<div class="step"><b>4. QR code.</b> The <b>Your QR code</b> section makes a printable card with your logo, name and a QR code that opens your page. Press <b>Download card</b> or <b>Print</b>. It updates itself when you change the name or logo.</div>
+<div class="step"><b>5. Edit, then Publish.</b> Change anything, press <b>Publish</b>, and guests see it in 1–2 minutes. Nothing changes until you press Publish.</div>
+<div class="warn"><b>Keep the key private.</b> Anyone who has it can change your page. If it is lost or shared, delete it on GitHub (Settings → Developer settings) and make a new one. Setting the key to expire after 90 days or a year is a good idea. The admin page itself shows no secrets, and without a key it can do nothing.</div>
+<h2>Part F – Your hotel manager (for you, the owner of this kit)</h2>
+<p>Open <code>https://yourname.github.io/Breakfast/master.html</code>. From there you can create a finished breakfast page for any new hotel in about a minute.</p>
+<div class="step"><b>1. Sign in.</b> Make a <b>classic</b> GitHub key once: GitHub → Settings → Developer settings → Personal access tokens → <b>Tokens (classic)</b> → Generate new token (classic) → tick <b>repo</b> → set an expiry → copy it. Paste it on the master page. <b>Never give this key to a client</b>: it can change all your repositories.</div>
+<div class="step"><b>2. Create a hotel.</b> Type the hotel name, choose their logo, set the hours, add their WhatsApp / Telegram details if you have them, and press <b>Create hotel page</b>. The page makes a new repository under your account, copies the breakfast page into it, switches on GitHub Pages and shows you their guest page address, their admin page address and a downloadable QR card. The page is ready in 1–2 minutes.</div>
+<div class="step"><b>3. Your hotels list.</b> Every hotel you create is listed. Buttons: <b>Open page</b>, <b>Open admin</b>, <b>QR card</b>, <b>Update to latest</b> (sends new features to that hotel without touching their menu, photos or settings) and <b>Update all hotels</b>.</div>
+<div class="step"><b>4. Give the client a username and password (no GitHub for them).</b> For each hotel, make a small key once: GitHub → Settings → Developer settings → Personal access tokens → <b>Fine-grained tokens</b> → Generate new token. Name it after the hotel, choose the longest expiry, <b>Only select repositories</b> → pick <b>that hotel's repository only</b>, Permissions → <b>Contents: Read and write</b>, Generate, copy. On the master page press <b>Client login…</b> on that hotel, paste the key and type a username. The page locks the key with a random password and shows you the <b>admin address, username and password</b> to give the client. The client signs in at their <code>admin.html</code> with just those, can change their password there, and never sees GitHub. The password is shown only once, so copy it. To reset a client's password just press <b>Client login…</b> again with the same key.<br><i>Note: fine-grained keys expire (up to one year). When it expires, make a new key and press Client login… again.</i></div>
+<div class="step"><b>5. (Optional) Hand over to the client.</b> Press <b>Hand over to client…</b> and type the client's GitHub username (they need their own free GitHub account). GitHub emails them. When they accept, the hotel's page belongs to them. They then make their own small key (Part E) to use their admin page. After the handover you can no longer change that hotel, so reprint the QR code (their address changes to their GitHub name). Or keep the hotel under your account and edit it for them. That is up to you.</div>
+<div class="warn">Hotels you keep under your account use your GitHub free space. That is fine for many hotels, but keep a note of which hotel has which ntfy topic and staff PIN.</div>
+<h2>Tips</h2>
+<ul><li>Use a separate bot only for this page, and keep it out of other chats.</li><li>Change <code>staffPin</code> from 1234.</li></ul>
+</body></html>

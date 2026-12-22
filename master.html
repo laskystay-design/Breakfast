@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>Hotel manager</title>
+<style>
+:root{--ink:#222;--mut:#666;--line:#ddd;--acc:#2a6df4;--bg:#f6f7f9}
+*{box-sizing:border-box}body{margin:0;font:16px/1.5 system-ui,Segoe UI,Arial,sans-serif;color:var(--ink);background:var(--bg)}
+.wrap{max-width:860px;margin:0 auto;padding:18px 14px 80px}h1{font-size:24px;margin:6px 0 2px}h2{font-size:18px;margin:0 0 10px}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:16px;margin:14px 0}
+label{display:block;font-size:13px;color:var(--mut);margin:10px 0 3px}
+input[type=text],input[type=password],input[type=number],select{width:100%;padding:9px 10px;border:1px solid #ccc;border-radius:8px;font:inherit;background:#fff}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:10px}@media(max-width:560px){.row{grid-template-columns:1fr}}
+button{font:inherit;border:0;border-radius:8px;padding:9px 14px;background:var(--acc);color:#fff;cursor:pointer}button.ghost{background:#eef1f6;color:#223}button.red{background:#fde8e8;color:#9b1c1c}button:disabled{opacity:.5;cursor:not-allowed}
+.hint{font-size:13px;color:var(--mut)}.msg{padding:10px 12px;border-radius:8px;margin:10px 0;font-size:14px}.ok{background:#e8f6ec;color:#17603a}.bad{background:#fde8e8;color:#9b1c1c}.info{background:#eaf1ff;color:#183b8c}
+.hotel{border:1px solid var(--line);border-radius:10px;padding:12px;margin:10px 0;background:#fafbfc}.hotel b{font-size:17px}.hotel .btns{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.logoimg{max-height:60px;max-width:100%;background:repeating-conic-gradient(#eee 0 25%,#fff 0 50%) 0 0/14px 14px;border-radius:6px}code{background:#f0f0f0;padding:1px 5px;border-radius:4px;font-size:.9em}ol li{margin:4px 0}
+a{color:var(--acc)}
+</style></head><body><div class="wrap">
+<h1>Hotel manager</h1><p class="hint">Your private control page. Create a ready-to-use breakfast page for each new hotel, update them all, and hand them over.</p>
+
+<div id="login" class="card"><h2>Sign in</h2>
+  <p class="hint">This page signs in with a key from <b>your</b> GitHub account (once, 2 minutes):</p>
+  <ol class="hint"><li>GitHub → your picture → <b>Settings → Developer settings → Personal access tokens → Tokens (classic) → Generate new token (classic)</b>.</li>
+  <li>Name it "hotel manager". Tick <b>repo</b> (the whole box). Choose an expiry (90 days is a good idea). Click <b>Generate token</b> and copy it.</li></ol>
+  <label>Your key</label><input type="password" id="tok" placeholder="ghp_…" autocomplete="off">
+  <label style="display:flex;gap:8px;align-items:center;font-size:14px;color:var(--ink)"><input type="checkbox" id="rem"> Remember me on this device</label>
+  <p><button id="go">Sign in</button></p><div id="lmsg"></div>
+  <p class="hint">This key can change everything in your GitHub account's repositories, so keep it private and never give it to a client. Clients get their own, smaller key later (see the guide).</p>
+</div>
+
+<div id="app" style="display:none">
+  <p class="hint">Signed in as <b id="who"></b> · <a href="#" id="out">Sign out</a></p>
+
+  <div class="card"><h2>Create a new hotel</h2>
+    <div class="row"><div><label>Hotel name</label><input type="text" id="n_name" placeholder="Blue Lagoon Resort"></div>
+    <div><label>Short name for the web address (letters, numbers, dashes)</label><input type="text" id="n_slug" placeholder="blue-lagoon"></div></div>
+    <label>Logo (optional)</label><div><img id="n_logoimg" class="logoimg" alt="" style="display:none"></div>
+    <p><button class="ghost" id="n_logo">Choose logo</button> <span class="hint">Colours are picked from the logo automatically.</span></p>
+    <div class="row"><div><label>Breakfast from</label><input type="text" id="n_from" value="07:30"></div><div><label>Breakfast until</label><input type="text" id="n_to" value="09:30"></div></div>
+    <div class="row"><div><label>Backup WhatsApp number (digits, with country code)</label><input type="text" id="n_wa"></div><div><label>Reception phone (optional)</label><input type="text" id="n_rec"></div></div>
+    <div class="row"><div><label>Telegram bot token (optional, can be added later)</label><input type="text" id="n_tgt"></div><div><label>Telegram chat number (optional)</label><input type="text" id="n_tgc"></div></div>
+    <div class="row"><div><label>Staff PIN</label><input type="text" id="n_pin" value="1234"></div><div><label>Order alerts (ntfy topic)</label><input type="text" id="n_ntfy"></div></div>
+    <p class="hint">A private ntfy topic name is made for you. The hotel can add its menu and photos later in its own admin page.</p>
+    <p><button id="create">Create hotel page</button></p><div id="cmsg"></div>
+  </div>
+
+  <div class="card"><h2>Client logins (username and password, no GitHub needed)</h2>
+  <p class="hint">Each hotel gets its own username and password for its admin page. It works with a small key that can only change <b>that one hotel's</b> page. The key is locked with the password, so it is never readable. To make the key (about 2 minutes per hotel):</p>
+  <ol class="hint"><li>Create the hotel below first.</li><li>GitHub → Settings → Developer settings → Personal access tokens → <b>Fine-grained tokens</b> → Generate new token. Name: the hotel. Expiration: the longest allowed. <b>Only select repositories</b>: pick <b>that hotel's repository</b> only. Permissions → <b>Contents: Read and write</b>. Generate and copy.</li>
+  <li>In the list below press <b>Client login…</b> on that hotel, paste the key. You get the username and password to give the client.</li></ol></div>
+
+<div class="card"><h2>Your hotels</h2><p class="hint">Hotels created here are listed automatically.</p>
+    <p><button class="ghost" id="reload">Refresh list</button> <button class="ghost" id="updall">Update all hotels to the latest version</button></p>
+    <div id="umsg"></div><div id="list"></div></div>
+</div></div>
+
+<script src="qr.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const esc = t => String(t==null?"":t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const say = (el,cls,html)=>{ $(el).innerHTML = html ? `<div class="msg ${cls}">${html}</div>` : ""; };
+const store = { get:k=>{try{return localStorage.getItem("mst:"+k)||sessionStorage.getItem("mst:"+k)||""}catch(e){return ""}}, set:(k,v,keep)=>{try{(keep?localStorage:sessionStorage).setItem("mst:"+k,v)}catch(e){}}, del:k=>{try{localStorage.removeItem("mst:"+k);sessionStorage.removeItem("mst:"+k)}catch(e){}} };
+let TOKEN="", ME="", logoB64="", logoPrev="";
+const TOPIC = "breakfast-hotel";
+
+async function gh(path, opt){
+  const r = await fetch("https://api.github.com"+path, Object.assign({headers:{"Authorization":"Bearer "+TOKEN,"Accept":"application/vnd.github+json","Content-Type":"application/json"}}, opt||{}));
+  let j=null; try{ j = await r.json(); }catch(e){}
+  return {ok:r.ok,status:r.status,j};
+}
+
+const _enc = new TextEncoder();
+const _b2s = b => { let s=""; new Uint8Array(b).forEach(x=>s+=String.fromCharCode(x)); return btoa(s); };
+const _s2b = s => Uint8Array.from(atob(s), c=>c.charCodeAt(0));
+async function _key(pw, salt){ const k = await crypto.subtle.importKey("raw",_enc.encode(pw),"PBKDF2",false,["deriveKey"]); return crypto.subtle.deriveKey({name:"PBKDF2",salt,iterations:250000,hash:"SHA-256"},k,{name:"AES-GCM",length:256},false,["encrypt","decrypt"]); }
+async function sealLogin(obj, pw, user){ const salt=crypto.getRandomValues(new Uint8Array(16)), iv=crypto.getRandomValues(new Uint8Array(12)); const key=await _key(pw,salt);
+  const ct = await crypto.subtle.encrypt({name:"AES-GCM",iv},key,_enc.encode(JSON.stringify(obj))); return JSON.stringify({v:1,user,salt:_b2s(salt),iv:_b2s(iv),data:_b2s(ct)},null,1); }
+async function openLogin(auth, pw){ const key=await _key(pw,_s2b(auth.salt)); const pt = await crypto.subtle.decrypt({name:"AES-GCM",iv:_s2b(auth.iv)},key,_s2b(auth.data)); return JSON.parse(new TextDecoder().decode(pt)); }
+const b64 = s => btoa(unescape(encodeURIComponent(s)));
+const rand = n => Array.from(crypto.getRandomValues(new Uint8Array(n))).map(x=>x.toString(16).padStart(2,"0")).join("");
+async function putFile(repo, path, contentB64, msg){
+  const base = `/repos/${ME}/${repo}/contents/${path.split("/").map(encodeURIComponent).join("/")}`;
+  const cur = await gh(base); const body = {message:msg, content:contentB64}; if(cur.ok && cur.j && cur.j.sha) body.sha = cur.j.sha;
+  const r = await gh(base,{method:"PUT",body:JSON.stringify(body)});
+  if(!r.ok) throw new Error(path+": "+((r.j&&r.j.message)||r.status));
+}
+async function siteFile(name){ const r = await fetch(name+"?t="+Date.now()); if(!r.ok) throw new Error("Could not read "+name+" from this site."); let t = await r.text(); if(name==="index.html") t = t.replace(/<script>\/\* Built-in copy of the settings[\s\S]*?<\/script>\n?/,""); return t; }
+
+async function signIn(){
+  TOKEN = $("tok").value.trim(); if(!TOKEN){ say("lmsg","bad","Paste your key first."); return; }
+  $("go").disabled = true; say("lmsg","info","Checking…"); const r = await gh("/user"); $("go").disabled = false;
+  if(!r.ok){ say("lmsg","bad", r.status===401 ? "That key was not accepted. Copy it again from GitHub." : "GitHub said no ("+r.status+")."); return; }
+  ME = r.j.login; store.set("tok",TOKEN,$("rem").checked);
+  $("login").style.display="none"; $("app").style.display="block"; $("who").textContent = ME; say("lmsg","","");
+  $("n_ntfy").value = "hotel-"+rand(8); loadList();
+}
+$("go").onclick = signIn; $("out").onclick = e=>{ e.preventDefault(); store.del("tok"); location.reload(); };
+if(store.get("tok")){ $("tok").value = store.get("tok"); signIn(); }
+
+$("n_name").oninput = ()=>{ if(!$("n_slug").dataset.touched) $("n_slug").value = $("n_name").value.toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,30); };
+$("n_slug").oninput = ()=>{ $("n_slug").dataset.touched = "1"; };
+$("n_logo").onclick = ()=>{ const f=document.createElement("input"); f.type="file"; f.accept="image/*"; f.onchange=()=>{ const file=f.files[0]; if(!file) return; const fr=new FileReader(); fr.onload=()=>{ const im=new Image(); im.onload=()=>{ const sc=Math.min(1,600/Math.max(im.width,im.height)); const c=document.createElement("canvas"); c.width=Math.round(im.width*sc); c.height=Math.round(im.height*sc); c.getContext("2d").drawImage(im,0,0,c.width,c.height); logoPrev=c.toDataURL("image/png"); logoB64=logoPrev.split(",")[1]; $("n_logoimg").src=logoPrev; $("n_logoimg").style.display="block"; }; im.src=fr.result; }; fr.readAsDataURL(file); }; f.click(); };
+
+function defaultConfig(f){
+  const D = (id,name,desc,kind,extra)=>Object.assign({id,name,desc,kind,photo:""},extra?{extra}:{});
+  return {
+    name:f.name, title:"Breakfast Order", subtitle:"Choose your breakfast, set the quantity and your drinks, then send your order.",
+    logo: logoB64 ? "logo.png" : "", autoColors:true, colors:{heading:"#1f4e5f",accent:"#2a8c82",background:"#f2f7f6",text:"#1d2b2f"},
+    serveFrom:f.from, serveTo:f.to, maxGuests:10,
+    telegramToken:f.tgt, telegramChatId:f.tgc, orderApi:"", whatsapp:f.wa, reception:f.rec, ntfyTopic:f.ntfy, channels:["ntfy","telegram"], staffPin:f.pin,
+    menu:[ D("mashuni","Maldivian Breakfast – Mashuni","Roshi, mashuni, omelet","mashuni"), D("continental","Breakfast – Continental","Toasted bread, butter & jam, sausage, omelet","continental"),
+      D("american","Breakfast – American","Toasted bread, butter & jam, fried egg","american"), D("beans","Baked Beans","Baked beans, roshi, scrambled eggs","beans"),
+      D("devilled","Devilled Sausage","Devilled sausage, roshi, omelet","devilled"), D("pancake","Pancake","Pancake with syrup or honey","pancake",["Pancake syrup","Honey"]) ],
+    drinks:["Milk tea","Milk coffee","Black tea","Black coffee","Packet coffee","Juice"]
+  };
+}
+function cardPng(name, url){
+  const cv=document.createElement("canvas"); cv.width=900; cv.height=1200; const x=cv.getContext("2d"); x.fillStyle="#fff"; x.fillRect(0,0,900,1200);
+  x.strokeStyle="#222"; x.lineWidth=8; x.strokeRect(30,30,840,1140);
+  return new Promise(res=>{
+    const draw=(img)=>{ let top=120;
+      if(img){ const sc=Math.min(520/img.naturalWidth,190/img.naturalHeight), w=img.naturalWidth*sc, h=img.naturalHeight*sc; x.drawImage(img,(900-w)/2,top,w,h); top+=h+40; }
+      else { x.fillStyle="#222"; x.textAlign="center"; x.font="bold 64px Georgia,serif"; x.fillText(name.toUpperCase().slice(0,22),450,top+70); top+=120; }
+      x.fillStyle="#222"; x.textAlign="center"; x.font="bold 58px Arial,sans-serif"; x.fillText("Scan to order breakfast",450,top+50);
+      const q=new QRLib.QRCode(-1,QRLib.QRErrorCorrectLevel.M); q.addData(url); q.make(); const n=q.getModuleCount(), quiet=4, cell=Math.floor(520/(n+quiet*2)), real=cell*(n+quiet*2), ox=Math.round((900-real)/2), oy=top+70;
+      x.fillStyle="#000"; for(let r=0;r<n;r++)for(let c=0;c<n;c++) if(q.isDark(r,c)) x.fillRect(ox+(c+quiet)*cell,oy+(r+quiet)*cell,cell,cell);
+      x.fillStyle="#444"; x.font="34px Arial,sans-serif"; x.fillText("Open your phone camera",450,oy+real+60); x.fillText("and point it at the code",450,oy+real+104);
+      x.fillStyle="#777"; x.font="28px Arial,sans-serif"; x.fillText("Tap the link that appears",450,oy+real+156);
+      res(cv.toDataURL("image/png")); };
+    if(logoPrev){ const im=new Image(); im.onload=()=>draw(im); im.onerror=()=>draw(null); im.src=logoPrev; } else draw(null);
+  });
+}
+function save(url,name){ const a=document.createElement("a"); a.href=url; a.download=name; document.body.appendChild(a); a.click(); a.remove(); }
+
+$("create").onclick = async ()=>{
+  const f = {name:$("n_name").value.trim(), slug:$("n_slug").value.trim().toLowerCase(), from:$("n_from").value.trim(), to:$("n_to").value.trim(), wa:$("n_wa").value.replace(/\D/g,""), rec:$("n_rec").value.trim(), tgt:$("n_tgt").value.trim(), tgc:$("n_tgc").value.trim(), pin:$("n_pin").value.trim()||"1234", ntfy:$("n_ntfy").value.trim()};
+  const T=/^([01]\d|2[0-3]):[0-5]\d$/;
+  if(!f.name){ say("cmsg","bad","Please enter the hotel name."); return; }
+  if(!/^[a-z0-9][a-z0-9-]{1,38}$/.test(f.slug)){ say("cmsg","bad","The short name must be 2–38 letters, numbers or dashes."); return; }
+  if(!T.test(f.from)||!T.test(f.to)||f.from>=f.to){ say("cmsg","bad","Check the hours (use 07:30 and 09:30, with the start before the end)."); return; }
+  const repo = f.slug+"-breakfast"; $("create").disabled = true;
+  try{
+    say("cmsg","info","Creating the page… keep this tab open.");
+    const idx = await siteFile("index.html"), adm = await siteFile("admin.html"), qr = await siteFile("qr.js");
+    const mk = await gh("/user/repos",{method:"POST",body:JSON.stringify({name:repo,description:"Breakfast order page for "+f.name,homepage:"",private:false,auto_init:true})});
+    if(!mk.ok){ throw new Error(mk.status===422 ? "A repository called "+repo+" already exists. Pick another short name." : ((mk.j&&mk.j.message)||mk.status)); }
+    const branch = mk.j.default_branch || "main";
+    await new Promise(r=>setTimeout(r,1500));
+    const msg = "Create "+f.name+" breakfast page";
+    await putFile(repo,"index.html",b64(idx),msg); await putFile(repo,"admin.html",b64(adm),msg); await putFile(repo,"qr.js",b64(qr),msg);
+    if(logoB64) await putFile(repo,"logo.png",logoB64,msg);
+    await putFile(repo,"config.js",b64("/* Settings for "+f.name+". Edit with the admin page. */\nwindow.HOTEL = "+JSON.stringify(defaultConfig(f),null,2)+";\n"),msg);
+    await gh(`/repos/${ME}/${repo}/topics`,{method:"PUT",body:JSON.stringify({names:[TOPIC]})});
+    const pg = await gh(`/repos/${ME}/${repo}/pages`,{method:"POST",body:JSON.stringify({source:{branch,path:"/"}})});
+    const url = `https://${ME}.github.io/${repo}/`;
+    const png = await cardPng(f.name,url);
+    $("cmsg").innerHTML = `<div class="msg ok"><b>${esc(f.name)} is created.</b><br>Guest page: <a href="${url}" target="_blank" rel="noopener">${url}</a> (ready in 1–2 minutes)<br>Admin page: <a href="${url}admin.html" target="_blank" rel="noopener">${url}admin.html</a><br>Staff PIN: <b>${esc(f.pin)}</b> · ntfy topic: <b>${esc(f.ntfy)}</b>${pg.ok?"":"<br><b>Note:</b> GitHub Pages could not be switched on automatically. Open the new repository → Settings → Pages → Branch main, / (root), Save."}<br><button id="dlcard" style="margin-top:8px">Download QR card</button></div>`;
+    $("dlcard").onclick = ()=>save(png, f.slug+"-qr-card.png");
+    $("n_name").value=""; $("n_slug").value=""; delete $("n_slug").dataset.touched; $("n_ntfy").value="hotel-"+rand(8);
+    loadList();
+  }catch(e){ say("cmsg","bad","<b>Could not create it.</b> "+esc(e.message)); }
+  $("create").disabled = false;
+};
+
+let HOTELS = [];
+async function loadList(){
+  $("list").innerHTML = '<p class="hint">Loading…</p>';
+  const r = await gh("/user/repos?per_page=100&sort=updated&affiliation=owner");
+  if(!r.ok){ $("list").innerHTML = '<div class="msg bad">Could not load your hotels.</div>'; return; }
+  HOTELS = r.j.filter(x=>(x.topics||[]).includes(TOPIC));
+  if(!HOTELS.length){ $("list").innerHTML = '<p class="hint">No hotels yet. Create your first one above.</p>'; return; }
+  $("list").innerHTML = HOTELS.map(h=>{ const url=`https://${ME}.github.io/${h.name}/`; return `<div class="hotel"><b>${esc((h.description||h.name).replace(/^Breakfast order page for /,""))}</b><br><span class="hint">${esc(h.name)}</span><br><a href="${url}" target="_blank" rel="noopener">${url}</a>
+    <div class="btns"><a href="${url}" target="_blank" rel="noopener"><button class="ghost">Open page</button></a><a href="${url}admin.html" target="_blank" rel="noopener"><button class="ghost">Open admin</button></a>
+    <button class="ghost" data-upd="${esc(h.name)}">Update to latest</button><button class="ghost" data-qr="${esc(h.name)}">QR card</button><button class="ghost" data-lg="${esc(h.name)}">Client login…</button><button class="red" data-tr="${esc(h.name)}">Hand over to client…</button></div><div class="hint" data-st="${esc(h.name)}"></div></div>`; }).join("");
+  $("list").querySelectorAll("[data-lg]").forEach(b=>b.onclick=()=>setupLogin(b.dataset.lg));
+  $("list").querySelectorAll("[data-upd]").forEach(b=>b.onclick=()=>update(b.dataset.upd,true));
+  $("list").querySelectorAll("[data-tr]").forEach(b=>b.onclick=()=>transfer(b.dataset.tr));
+  $("list").querySelectorAll("[data-qr]").forEach(b=>b.onclick=async()=>{ const h=HOTELS.find(x=>x.name===b.dataset.qr); const nm=(h.description||h.name).replace(/^Breakfast order page for /,""); logoPrev=""; try{ const lr=await fetch(`https://${ME}.github.io/${h.name}/logo.png`); if(lr.ok){ const bl=await lr.blob(); logoPrev=await new Promise(res=>{const fr=new FileReader(); fr.onload=()=>res(fr.result); fr.readAsDataURL(bl);}); } }catch(e){} save(await cardPng(nm,`https://${ME}.github.io/${h.name}/`), h.name+"-qr-card.png"); });
+}
+$("reload").onclick = loadList;
+async function update(repo, single){
+  const st = document.querySelector(`[data-st="${repo}"]`); if(st && single) st.textContent = "Updating…";
+  try{ const files=["index.html","admin.html","qr.js"]; for(const n of files){ await putFile(repo,n,b64(await siteFile(n)),"Update to latest version"); } if(st) st.textContent = "Updated. Their settings, menu and photos were not touched."; return true; }
+  catch(e){ if(st) st.innerHTML = '<span style="color:#9b1c1c">Failed: '+esc(e.message)+'</span>'; return false; }
+}
+$("updall").onclick = async ()=>{
+  if(!HOTELS.length) return; if(!confirm("Update "+HOTELS.length+" hotel page(s) to the latest version? Their menus and settings stay as they are.")) return;
+  $("updall").disabled=true; let ok=0; for(const h of HOTELS){ say("umsg","info","Updating "+esc(h.name)+"…"); if(await update(h.name,false)) ok++; }
+  say("umsg", ok===HOTELS.length?"ok":"bad", ok+" of "+HOTELS.length+" updated."); $("updall").disabled=false;
+};
+const PWCH = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+const genPw = ()=>{ const r=crypto.getRandomValues(new Uint8Array(14)); return Array.from(r).map(x=>PWCH[x%PWCH.length]).join(""); };
+async function setupLogin(repo){
+  const st = document.querySelector(`[data-st="${repo}"]`);
+  const tk = prompt("Paste the hotel's small key (a fine-grained key for ONLY the "+repo+" repository, with Contents: Read and write):");
+  if(!tk) return; const token = tk.trim();
+  const chk = await fetch(`https://api.github.com/repos/${ME}/${repo}`,{headers:{"Authorization":"Bearer "+token,"Accept":"application/vnd.github+json"}});
+  let cj=null; try{ cj = await chk.json(); }catch(e){}
+  if(!chk.ok){ if(st) st.innerHTML='<span style="color:#9b1c1c">That key cannot see this repository. Make sure you picked this hotel\'s repository when making the key.</span>'; return; }
+  if(cj.permissions && cj.permissions.push===false){ if(st) st.innerHTML='<span style="color:#9b1c1c">That key can only read. Set Contents to Read and write.</span>'; return; }
+  const def = repo.replace(/-breakfast$/,"").replace(/[^a-z0-9]/gi,"").toLowerCase().slice(0,20)||"hotel";
+  const user = (prompt("Username for the client:", def)||"").trim(); if(!user) return;
+  const pw = genPw();
+  try{
+    const blob = await sealLogin({token,owner:ME,repo}, pw, user);
+    await putFile(repo,"auth.json",b64(blob),"Set up client login");
+    const url = `https://${ME}.github.io/${repo}/admin.html`;
+    const text = "Admin page: "+url+"\nUsername: "+user+"\nPassword: "+pw;
+    if(st) st.innerHTML = '<div class="msg ok"><b>Client login is ready.</b> Give this to the client (the password is shown only now):<br><pre style="white-space:pre-wrap;margin:6px 0;user-select:all">'+esc(text)+'</pre><button class="ghost" id="cp_'+esc(repo)+'">Copy</button></div>';
+    const cb = document.getElementById("cp_"+repo); if(cb) cb.onclick=()=>{ navigator.clipboard.writeText(text).then(()=>cb.textContent="Copied"); };
+  }catch(e){ if(st) st.innerHTML='<span style="color:#9b1c1c">Failed: '+esc(e.message)+'</span>'; }
+}
+async function transfer(repo){
+  const u = prompt("Type the client's GitHub username. They will get an email from GitHub to accept. After they accept, the page belongs to them and you cannot edit it any more (unless they add you).");
+  if(!u) return; if(!confirm("Hand over "+repo+" to "+u.trim()+"? This cannot be undone by you.")) return;
+  const r = await gh(`/repos/${ME}/${repo}/transfer`,{method:"POST",body:JSON.stringify({new_owner:u.trim()})});
+  const st = document.querySelector(`[data-st="${repo}"]`);
+  if(st) st.innerHTML = r.ok ? '<span style="color:#17603a">Transfer started. '+esc(u.trim())+' must accept the email from GitHub. Note: the page address changes to the client’s name, so reprint the QR code, and they should check Settings → Pages is still on.</span>' : '<span style="color:#9b1c1c">Failed: '+esc((r.j&&r.j.message)||r.status)+'</span>';
+}
+</script></body></html>
