@@ -40,8 +40,7 @@ window.HOTEL = {
   /* 4. HOW ORDERS REACH YOU */
   whatsapp:   "9607922338",        // backup: guest phone opens WhatsApp to this number (digits only, with country code). Empty = off
   reception:  "",        // shown to guests if something fails, e.g. "+960 123 4567"
-  ntfyTopic:  "laskystay-c08f0437f5570ff0",    // ntfy app topic (a long private name). The admin page can make one for you.
-  channels:["ntfy"],
+  ordersUrl:  "https://laskystay-3c458-default-rtdb.asia-southeast1.firebasedatabase.app",
   staffPin:   "1234",    // PIN for the little "Photos" button (staff only). Change it!
 
   /* 5. YOUR MENU. Copy a block { ... }, to add a dish. Delete a block to remove one.
@@ -204,7 +203,7 @@ button:disabled{--edge:var(--disedge);background:var(--dis);color:#fff;cursor:no
     <div id="pcontent" style="display:none">
       <div class="guest" style="position:static;margin:14px 0">
         <h2>Order notifications</h2>
-        <p class="hint" id="notehint" style="margin-top:0">Topic in this page: <b id="topicshow"></b><br>Subscribe to exactly this topic in the ntfy app.</p>
+        <p class="hint" id="notehint" style="margin-top:0">Orders go straight to the La Sky Orders app on the kitchen phone.</p>
         <button type="button" id="ntfytest">Send test notification</button>
         <div id="ntfyres" style="margin-top:10px;font-size:14px"></div>
       </div>
@@ -230,12 +229,12 @@ button:disabled{--edge:var(--disedge);background:var(--dis);color:#fff;cursor:no
 /* All hotel-specific settings live in config.js. You normally never edit this file. */
 const H = Object.assign({
   name:"Your Hotel", title:"Breakfast Order", subtitle:"Choose your breakfast, set the quantity and your drinks, then send your order.",
-  logo:"logo.png", colors:{}, orderApi:"", whatsapp:"", reception:"", ntfyTopic:"", webhookUrl:"", staffPin:"1234",
+  logo:"logo.png", colors:{}, orderApi:"", whatsapp:"", reception:"", ordersUrl:"", webhookUrl:"", staffPin:"1234",
   serveFrom:"07:30", serveTo:"09:30", maxGuests:10, menu:[], drinks:[]
 }, window.HOTEL || {});
 const WHATSAPP_NUMBER = String(H.whatsapp||"").replace(/\D/g,"");
 const WEBHOOK_URL = String(H.webhookUrl||"").trim();
-const NTFY_TOPIC = String(H.ntfyTopic||"").trim();
+const ORDERS_URL = String(H.ordersUrl||"").trim().replace(/\/+$/,"");
 const ADMIN_PIN = String(H.staffPin||"");
 const NS = "bo:" + location.pathname + ":";
 const esc = t => String(t==null?"":t).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -409,32 +408,22 @@ function buildMessage(){
   return `🍳 *${H.title.toUpperCase()}*\nRoom: ${g("room")}\nGuest: ${g("name")}\nGuests: ${g("pax")}\nServe time: ${fmtTime(g("time"))}\n\n${lines.join("\n")}${g("note")?`\n\nNote: ${g("note")}`:""}`;
 }
 
-async function sendNtfy(message, title){
-  const timed = (url,opt)=>{const c=new AbortController(), t=setTimeout(()=>c.abort(),8000);
-    return fetch(url,{...opt,signal:c.signal}).finally(()=>clearTimeout(t));};
+async function sendOrder(message, title){
   const sleep = ms => new Promise(r=>setTimeout(r,ms));
-  const ref = Math.random().toString(36).slice(2,8).toUpperCase();
-  const body = message + "\n\nRef " + ref;
-  const base = "https://ntfy.sh/"+encodeURIComponent(NTFY_TOPIC);
-  const opts = "title="+encodeURIComponent((title||"Breakfast order").replace(/[^\x20-\x7E]/g,""))+"&priority=high";
-  /* Some phones and networks refuse POST to ntfy.sh but allow an ordinary link (GET), so the link is tried first. */
-  const link = base+"/publish?"+opts+"&message="+encodeURIComponent(body);
-  const viaLink = ()=>timed(link,{cache:"no-store"}), viaPost = ()=>timed(base+"?"+opts,{method:"POST",body});
-  const has = async ()=>{                       // ask ntfy.sh itself whether our order is there
-    try{ const r = await timed(base+"/json?poll=1&since=5m",{cache:"no-store"}); return (await r.text()).includes(ref); }
-    catch(e){ return false; }
-  };
+  /* If a reply is lost we send again. The Ref stays the same, so the kitchen app shows the order only once. */
+  const ref = (Math.random().toString(36).slice(2,8).toUpperCase()+"000000").slice(0,6);
+  const body = JSON.stringify({title:(title||"Breakfast order").slice(0,200), message:message.slice(0,7900)+"\n\nRef "+ref, time:{".sv":"timestamp"}});
   let why = "";
-  for(const go of (link.length<7000 ? [viaLink,viaPost,viaLink] : [viaPost,viaPost])){
+  for(let i=0;i<3;i++){
+    if(i) await sleep(1000);
+    const c = new AbortController(), t = setTimeout(()=>c.abort(),8000);
     try{
-      const r = await go();
-      if(r.ok) return {state:"ok",why:""};
-      why = "ntfy replied with error "+r.status;
-    }catch(e){
-      why = e.name==="AbortError" ? "ntfy.sh did not answer (timeout)" : "could not read ntfy.sh reply (blocked or offline)";
-      await sleep(700);                         // the order may have arrived even though the reply was lost
-      if(await has()) return {state:"ok",why:""};
-    }
+      const r = await fetch(ORDERS_URL+"/orders.json",{method:"POST",body,signal:c.signal});
+      if(r.ok) return {state:"ok",why:"",ref};
+      why = "order service replied with error "+r.status;
+      if(r.status===401 || r.status===400) break;      // refused: trying again will not help
+    }catch(e){ why = e.name==="AbortError" ? "the order service did not answer" : "no connection to the order service"; }
+    finally{ clearTimeout(t); }
   }
   return {state:"fail",why};
 }
@@ -455,9 +444,9 @@ sendBtn.addEventListener("click", async ()=>{
   const callTxt = "Please call reception" + (H.reception ? " on <b>"+esc(H.reception)+"</b>" : "") + " to place your order.";
   sendBtn.disabled = true; sendBtn.textContent = "Sending…";
   let sent = false, maybe = false, why = "";
-  if(NTFY_TOPIC){
+  if(ORDERS_URL){
     {
-      const r = await sendNtfy(message, H.name+" – Room "+document.getElementById("room").value.trim());
+      const r = await sendOrder(message, H.name+" – Room "+document.getElementById("room").value.trim());
       if(r.state==="ok") sent = true; else { if(r.state==="maybe") maybe = true; why = r.why || why; }
     }
   }
@@ -530,33 +519,14 @@ document.getElementById("unlock").addEventListener("click",()=>{
 });
 
 /* ---- Staff: test notification ---- */
-document.getElementById("topicshow").textContent = NTFY_TOPIC || "(none set)";
-if(!NTFY_TOPIC) document.getElementById("notehint").textContent = "Orders are not connected yet. Add your ntfy topic (ntfyTopic) in config.js.";
+if(!ORDERS_URL) document.getElementById("notehint").textContent = "Orders are not connected yet. Add ordersUrl in config.js.";
 document.getElementById("ntfytest").addEventListener("click", async ()=>{
   const out = document.getElementById("ntfyres"); out.textContent = "Sending…";
-  if(!NTFY_TOPIC){ out.innerHTML = "<b style='color:#b3261e'>No order notification is set up yet.</b> Add your ntfy topic in the admin page."; return; }
+  if(!ORDERS_URL){ out.innerHTML = "<b style='color:#b3261e'>Orders are not connected yet.</b>"; return; }
   const stamp = new Date().toLocaleTimeString();
-  const r = await sendNtfy("✅ Test from the breakfast menu at "+stamp+". If you can read this, orders will arrive.", "Test notification");
-  let line1 = r.state==="ok" ? "<b style='color:#2f7d4f'>Step 1: ntfy accepted the message.</b>"
-    : r.state==="maybe" ? "<b style='color:#7a4a00'>Step 1: sent, but this browser could not confirm it.</b>"
-    : "<b style='color:#b3261e'>Step 1: failed.</b>";
-  if(r.why) line1 += " ("+r.why+")";
-  out.innerHTML = line1 + "<br>Step 2: asking ntfy.sh if it received it…";
-  await new Promise(res=>setTimeout(res,1500));
-  let line2 = "";
-  try{
-    const c=new AbortController(), t=setTimeout(()=>c.abort(),8000);
-    const resp = await fetch("https://ntfy.sh/"+NTFY_TOPIC+"/json?poll=1&since=15m",{signal:c.signal}); clearTimeout(t);
-    const txt = await resp.text();
-    const msgs = txt.split("\n").filter(Boolean).map(l=>{try{return JSON.parse(l)}catch(e){return null}}).filter(m=>m&&m.event==="message");
-    const mine = msgs.filter(m=>(m.message||"").includes(stamp));
-    line2 = mine.length
-      ? "<b style='color:#2f7d4f'>Step 2: ntfy.sh HAS your test message.</b> The server received it, so the problem is only the ntfy app on your phone: check the topic name, allow notifications, and set battery to Unrestricted."
-      : "<b style='color:#b3261e'>Step 2: ntfy.sh does NOT have the test message</b> ("+msgs.length+" message(s) on this topic in the last 15 minutes). The message is not reaching ntfy.sh from this phone's connection.";
-  }catch(e){
-    line2 = "<b style='color:#b3261e'>Step 2: could not ask ntfy.sh.</b> This phone's connection cannot reach ntfy.sh. Try mobile data instead of Wi-Fi, or another network.";
-  }
-  out.innerHTML = line1 + "<br><br>" + line2;
+  const r = await sendOrder("✅ Test from the breakfast page at "+stamp+". Orders will arrive like this.", "Test message");
+  out.innerHTML = r.state==="ok" ? "<b style='color:#2f7d4f'>Sent.</b> The kitchen phone should ring in a few seconds. If it does not, open the La Sky Orders app and check that it says Connected."
+    : "<b style='color:#b3261e'>Not sent.</b> ("+esc(r.why)+")";
 });
 
 /* ---- Order shown as text under the menu ---- */

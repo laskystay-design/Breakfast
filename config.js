@@ -29,8 +29,7 @@ window.HOTEL = {
   /* 4. HOW ORDERS REACH YOU */
   whatsapp:   "9607922338",        // backup: guest phone opens WhatsApp to this number (digits only, with country code). Empty = off
   reception:  "",        // shown to guests if something fails, e.g. "+960 123 4567"
-  ntfyTopic:  "breakfast-817366c2f232",    // ntfy app topic (a long private name). The admin page can make one for you.
-  channels:   ["ntfy"],
+  ordersUrl:  "https://laskystay-3c458-default-rtdb.asia-southeast1.firebasedatabase.app",    // your private order database (Firebase). Do not change.
   staffPin:   "1234",    // PIN for the little "Photos" button (staff only). Change it!
 
   /* 5. YOUR MENU. Copy a block { ... }, to add a dish. Delete a block to remove one.

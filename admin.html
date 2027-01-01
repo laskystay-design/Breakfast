@@ -71,11 +71,9 @@ ol li{margin:4px 0}code{background:#f0f0f0;padding:1px 5px;border-radius:4px;fon
     <label>Drinks (one per line)</label><textarea id="f_drinks"></textarea>
   </div>
 
-  <div class="card"><h2>ntfy notifications (phone alert app)</h2>
-    <p class="hint">ntfy is a free app that shows each order as a phone alert. Install <b>ntfy</b> from the App Store or Google Play, tap <b>+</b>, and subscribe to the topic below.</p>
-    <label>Your private topic name</label><input type="text" id="f_ntfy" placeholder="e.g. mybreakfast-7f3a9c2e41">
-    <p><button class="ghost" id="ntfygen">Make a private topic name</button> <button class="ghost" id="ntfytest">Send test alert</button></p><div id="ntfyres"></div>
-    <p class="hint">The topic name works like a password: anyone who knows it can read the orders, so keep it long and random.</p>
+  <div class="card"><h2>Order alerts</h2>
+    <p class="hint">Orders go straight to the La Sky Orders app on the kitchen phone.</p>
+    <p><button class="ghost" id="ntfytest">Send test alert</button></p><div id="ntfyres"></div>
   </div>
 
   <div class="card"><h2>Your QR code</h2>
@@ -175,7 +173,7 @@ const bind = (id,key,num)=>{ $(id).value = CFG[key]==null ? "" : CFG[key]; $(id)
 function dirty(){ drawQR(); pending["config.js"] = true; $("pub").disabled = false; $("state").textContent = "You have changes that are not published yet"; }
 function fillEditor(){
   bind("f_name","name"); bind("f_title","title"); bind("f_subtitle","subtitle"); bind("f_from","serveFrom"); bind("f_to","serveTo"); bind("f_max","maxGuests",true);
-  bind("f_ntfy","ntfyTopic"); bind("f_wa","whatsapp"); bind("f_rec","reception"); bind("f_pin","staffPin");
+  bind("f_wa","whatsapp"); bind("f_rec","reception"); bind("f_pin","staffPin");
   const lg = $("logoimg"); if(CFG.logo){ lg.src = (pending["logo.png"] && pending["logo.png"].preview) || (CFG.logo+"?t="+Date.now()); lg.style.display = "block"; }
   $("f_auto").checked = !!CFG.autoColors; $("manual").style.display = CFG.autoColors ? "none" : "block";
   CFG.colors = Object.assign({heading:"#8a5a1c",accent:"#c4913f",background:"#f8efe1",text:"#3b2d1d"}, CFG.colors||{});
@@ -184,7 +182,6 @@ function fillEditor(){
   CFG.drinks = (CFG.drinks||[]); $("f_drinks").value = CFG.drinks.map(d=>typeof d==="string"?d:d.name).join("\n");
   $("f_drinks").oninput = ()=>{ const old = Object.fromEntries((CFG.drinks||[]).map(d=>typeof d==="string"?[d,{name:d}]:[d.name,d]));
     CFG.drinks = $("f_drinks").value.split("\n").map(x=>x.trim()).filter(Boolean).map(n=>old[n]||{name:n}); dirty(); };
-  CFG.channels = ["ntfy"];
   renderDishes();
   const base = location.href.split("#")[0].split("?")[0].replace(/[^\/]*$/,""); $("qrurl").value = store.get("qrurl") || base; $("qrurl").oninput = ()=>{ store.set("qrurl",$("qrurl").value,true); drawQR(); };
   drawQR(); $("logoimg").onload = drawQR;
@@ -275,12 +272,11 @@ $("qrdl").onclick = ()=>{ drawQR(); save($("qrcv").toDataURL("image/png"), "brea
 $("qrdl2").onclick = ()=>{ const url=($("qrurl").value||"").trim(); if(!url) return; const q=new QRLib.QRCode(-1,QRLib.QRErrorCorrectLevel.M); q.addData(url); q.make(); const n=q.getModuleCount(), cell=Math.max(8,Math.floor(900/(n+8))), s=cell*(n+8); const c=document.createElement("canvas"); c.width=c.height=s; const x=c.getContext("2d"); x.fillStyle="#fff"; x.fillRect(0,0,s,s); x.fillStyle="#000"; for(let r=0;r<n;r++)for(let k=0;k<n;k++) if(q.isDark(r,k)) x.fillRect((k+4)*cell,(r+4)*cell,cell,cell); save(c.toDataURL("image/png"),"breakfast-qr.png"); };
 $("qrpr").onclick = ()=>{ drawQR(); const f=document.createElement("iframe"); f.style.cssText="position:fixed;width:0;height:0;border:0"; document.body.appendChild(f); const d=f.contentWindow.document; d.open(); d.write('<html><body style="margin:0;text-align:center"><img src="'+$("qrcv").toDataURL("image/png")+'" style="max-width:100%;max-height:100vh"></body></html>'); d.close(); const img=d.querySelector("img"); const go=()=>{ f.contentWindow.focus(); f.contentWindow.print(); setTimeout(()=>f.remove(),2000); }; if(img.complete) go(); else img.onload=go; };
 
-$("ntfygen").onclick = ()=>{ const b=new Uint8Array(6); crypto.getRandomValues(b); const t=((CFG.name||"hotel").toLowerCase().replace(/[^a-z0-9]/g,"").slice(0,12)||"hotel")+"-"+Array.from(b).map(x=>x.toString(16).padStart(2,"0")).join(""); $("f_ntfy").value=t; CFG.ntfyTopic=t; dirty(); say("ntfyres","info","Now open the ntfy app, tap <b>+</b>, and subscribe to <b>"+esc(t)+"</b>. Then press <b>Send test alert</b>."); };
 $("ntfytest").onclick = async ()=>{
-  const t=($("f_ntfy").value||"").trim(); if(!t){ say("ntfyres","bad","Make or type a topic name first."); return; }
+  if(!CFG.ordersUrl){ say("ntfyres","bad","Orders are not connected yet (ordersUrl is missing in config.js)."); return; }
   say("ntfyres","info","Sending…");
-  try{ const r=await fetch("https://ntfy.sh/"+encodeURIComponent(t)+"/publish?priority=high&message="+encodeURIComponent("✅ "+(CFG.name||"Your hotel")+": test alert. Orders from your breakfast page will arrive here."),{cache:"no-store"});
-    say("ntfyres", r.ok?"ok":"bad", r.ok ? "Sent. Your phone should buzz within a few seconds (if you subscribed to this topic in the ntfy app)." : "ntfy said no ("+r.status+").");
-  }catch(e){ say("ntfyres","bad","Could not reach ntfy.sh from this connection."); }
+  try{ const r=await fetch(CFG.ordersUrl.replace(/\/+$/,"")+"/orders.json",{method:"POST",body:JSON.stringify({title:"Test message",message:"✅ Test alert from the admin page. Orders will arrive like this.",time:{".sv":"timestamp"}})});
+    say("ntfyres", r.ok?"ok":"bad", r.ok ? "Sent. The kitchen phone should ring in a few seconds." : "Not sent (error "+r.status+").");
+  }catch(e){ say("ntfyres","bad","No connection to the order service."); }
 };
 </script></body></html>
