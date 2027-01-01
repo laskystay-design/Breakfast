@@ -415,32 +415,28 @@ async function sendNtfy(message, title){
   const sleep = ms => new Promise(r=>setTimeout(r,ms));
   const ref = Math.random().toString(36).slice(2,8).toUpperCase();
   const body = message + "\n\nRef " + ref;
-  const url = "https://ntfy.sh/"+NTFY_TOPIC+"?title="+encodeURIComponent((title||"Breakfast order").replace(/[^\x20-\x7E]/g,""));
+  const base = "https://ntfy.sh/"+encodeURIComponent(NTFY_TOPIC);
+  const opts = "title="+encodeURIComponent((title||"Breakfast order").replace(/[^\x20-\x7E]/g,""))+"&priority=high";
+  /* Some phones and networks refuse POST to ntfy.sh but allow an ordinary link (GET), so the link is tried first. */
+  const link = base+"/publish?"+opts+"&message="+encodeURIComponent(body);
+  const viaLink = ()=>timed(link,{cache:"no-store"}), viaPost = ()=>timed(base+"?"+opts,{method:"POST",body});
   const has = async ()=>{                       // ask ntfy.sh itself whether our order is there
-    try{ const r = await timed("https://ntfy.sh/"+NTFY_TOPIC+"/json?poll=1&since=5m"); return (await r.text()).includes(ref) ? "yes" : "no"; }
-    catch(e){ return "unknown"; }
+    try{ const r = await timed(base+"/json?poll=1&since=5m",{cache:"no-store"}); return (await r.text()).includes(ref); }
+    catch(e){ return false; }
   };
-  let why = "", httpErr = false;
-  for(let i=0;i<2;i++){
+  let why = "";
+  for(const go of (link.length<7000 ? [viaLink,viaPost,viaLink] : [viaPost,viaPost])){
     try{
-      const r = await timed(url,{method:"POST",body});
+      const r = await go();
       if(r.ok) return {state:"ok",why:""};
-      why = "ntfy replied with error "+r.status; httpErr = true;
-    }catch(e){ httpErr = false; why = e.name==="AbortError" ? "ntfy.sh did not answer (timeout)" : "could not read ntfy.sh reply (blocked or offline)"; }
+      why = "ntfy replied with error "+r.status;
+    }catch(e){
+      why = e.name==="AbortError" ? "ntfy.sh did not answer (timeout)" : "could not read ntfy.sh reply (blocked or offline)";
+      await sleep(700);                         // the order may have arrived even though the reply was lost
+      if(await has()) return {state:"ok",why:""};
+    }
   }
-  if(httpErr) return {state:"fail",why};
-  let h = await has();                          // the order may have arrived even though the browser could not read the reply
-  if(h==="yes") return {state:"ok",why:""};
-  /* Second way to send: a plain GET request to ntfy's /publish address (works even when the POST above is blocked). */
-  const pubUrl = "https://ntfy.sh/"+NTFY_TOPIC+"/publish?title="+encodeURIComponent((title||"Breakfast order").replace(/[^\x20-\x7E]/g,""))+"&message="+encodeURIComponent(body);
-  try{ await timed(pubUrl,{method:"GET",mode:"no-cors"}); }catch(e){}
-  await sleep(1500); h = await has();
-  if(h==="yes") return {state:"ok",why:""};
-  try{ await timed(url,{method:"POST",body,mode:"no-cors"}); }catch(e){ return {state:"fail",why}; }
-  await sleep(1500); h = await has();
-  if(h==="yes") return {state:"ok",why:""};
-  if(h==="no") return {state:"fail",why:why||"ntfy did not receive the order"};
-  return {state:"maybe",why};
+  return {state:"fail",why};
 }
 sendBtn.addEventListener("click", async ()=>{
   const err = document.getElementById("err"), res = document.getElementById("result");

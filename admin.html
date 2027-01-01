@@ -279,7 +279,7 @@ $("ntfygen").onclick = ()=>{ const b=new Uint8Array(6); crypto.getRandomValues(b
 $("ntfytest").onclick = async ()=>{
   const t=($("f_ntfy").value||"").trim(); if(!t){ say("ntfyres","bad","Make or type a topic name first."); return; }
   say("ntfyres","info","Sending…");
-  try{ const r=await fetch("https://ntfy.sh/"+encodeURIComponent(t),{method:"POST",body:"✅ "+(CFG.name||"Your hotel")+": test alert. Orders from your breakfast page will arrive here."});
+  try{ const r=await fetch("https://ntfy.sh/"+encodeURIComponent(t)+"/publish?priority=high&message="+encodeURIComponent("✅ "+(CFG.name||"Your hotel")+": test alert. Orders from your breakfast page will arrive here."),{cache:"no-store"});
     say("ntfyres", r.ok?"ok":"bad", r.ok ? "Sent. Your phone should buzz within a few seconds (if you subscribed to this topic in the ntfy app)." : "ntfy said no ("+r.status+").");
   }catch(e){ say("ntfyres","bad","Could not reach ntfy.sh from this connection."); }
 };
